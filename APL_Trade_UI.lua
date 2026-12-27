@@ -52,6 +52,14 @@ local SHEET_GRID = {
     ["ELEMENTAL KEY"] = 1,
 }
 
+-- การเรียกโมดูลของเกมอาจทำให้สิทธิ์ของเธรดลดลง (lacking capability Plugin)
+-- จึงต้องคืนสิทธิ์ก่อนแตะ UI ทุกครั้ง
+local setIdentity = setthreadidentity or setidentity or setthreadcontext
+local function elevate()
+    if setIdentity then pcall(setIdentity, 8) end
+end
+elevate()
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -100,9 +108,12 @@ local ExchangeItems = SharedFolder and safeRequire(SharedFolder:FindFirstChild("
 local ExchangeContract = SharedFolder and safeRequire(SharedFolder:FindFirstChild("ExchangeContract"))
 local UI = ClientFolder and safeRequire(ClientFolder:FindFirstChild("UI"))
 
+elevate()
+
 local function getRemote(kind, name)
     if type(Net) == "table" and Net[kind] then
         local ok, r = pcall(Net[kind], name)
+        elevate()
         if ok and r then return r end
     end
     if RemotesFolder then
@@ -570,7 +581,7 @@ local function isGameLocked(data, id, v)
     return false
 end
 
-local function buildCategoryItems(cat)
+local function readCategoryItems(cat)
     local list = {}
     local data = UI and UI.Data and try(UI.Data)
     if type(data) ~= "table" then
@@ -740,6 +751,16 @@ local function buildCategoryItems(cat)
     return list
 end
 
+local function buildCategoryItems(cat)
+    local ok, list = pcall(readCategoryItems, cat)
+    elevate()
+    if not ok then
+        warn("[TradeAPL] อ่านกระเป๋าหมวด " .. cat .. " ไม่สำเร็จ: " .. tostring(list))
+        return {}
+    end
+    return list
+end
+
 -- แยกเป็นฟังก์ชัน เพราะ Luau จำกัดตัวแปร local 200 ตัวต่อฟังก์ชัน
 local function runApp()
 
@@ -878,6 +899,7 @@ local C = {
 }
 
 local function create(className, props, parent)
+    elevate()
     local inst = Instance.new(className)
     for k, v in pairs(props or {}) do inst[k] = v end
     if parent then inst.Parent = parent end
@@ -1143,6 +1165,10 @@ pcall(function()
 end)
 guiParent = guiParent or CoreGui
 
+for _, old in ipairs(guiParent:GetChildren()) do
+    if old.Name == "NONGMIN_TRADE_APL" then old:Destroy() end
+end
+
 local ScreenGui = create("ScreenGui", {
     Name = "NONGMIN_TRADE_APL",
     ResetOnSpawn = false,
@@ -1405,11 +1431,13 @@ local function mapKeyOf(item)
 end
 
 local function setStatus(msg, color)
+    elevate()
     StatusLabel.Text = tostring(msg)
     StatusLabel.TextColor3 = color or C.sub
 end
 
 local function setRightMode(mode)
+    elevate()
     RightMode = mode
     for _, t in ipairs({
         { "players", PlayerScroll, ModePlayersBtn },
@@ -1424,6 +1452,7 @@ local function setRightMode(mode)
 end
 
 local function updateSummary()
+    elevate()
     local qty, slots = 0, 0
     for _, item in ipairs(Cart) do
         qty = qty + item.qty
@@ -1510,6 +1539,7 @@ local function addToCart(item, delta)
 end
 
 local function clearChildren(frame)
+    elevate()
     for _, ch in ipairs(frame:GetChildren()) do
         if ch:IsA("GuiObject") then ch:Destroy() end
     end
@@ -2197,6 +2227,7 @@ pcall(function()
     table.sort(names)
     print("[TradeAPL] ช่องข้อมูล: " .. table.concat(names, ", "))
 end)
+elevate()
 
 bindTradeEvents()
 LastInvSig = computeInventorySignature()
