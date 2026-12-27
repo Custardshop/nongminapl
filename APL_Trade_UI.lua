@@ -105,7 +105,6 @@ local Equip = SharedFolder and safeRequire(SharedFolder:FindFirstChild("Equip"))
 local Meta = SharedFolder and safeRequire(SharedFolder:FindFirstChild("Meta"))
 local Auction = SharedFolder and safeRequire(SharedFolder:FindFirstChild("Auction"))
 local ExchangeItems = SharedFolder and safeRequire(SharedFolder:FindFirstChild("ExchangeItems"))
-local ExchangeContract = SharedFolder and safeRequire(SharedFolder:FindFirstChild("ExchangeContract"))
 local UI = ClientFolder and safeRequire(ClientFolder:FindFirstChild("UI"))
 
 elevate()
@@ -159,7 +158,6 @@ end
 local ImageExact = {}
 local ImageLower = {}
 local ImageNorm = {}
-local ImageEntries = {} -- { nameLower, norm, value }
 
 local function normalizeImgKey(s)
     return string.lower(tostring(s or "")):gsub("[^%w]", "")
@@ -997,6 +995,7 @@ end)
 local AppliedGrid = {}  -- ชื่อ -> ตารางที่ใช้แสดงอยู่
 local Detected = {}     -- image id -> ตารางจากการอ่านพิกเซล (false = อ่านไม่ได้)
 local Detecting = false
+local WarnedPixels = false
 
 local function nextGrid(item)
     local name = string.upper(item.name or "")
@@ -1036,8 +1035,8 @@ local function readGrid(uri)
         return 1
     end)
     if ok then return result end
-    if Detected.warned == nil then
-        Detected.warned = true
+    if not WarnedPixels then
+        WarnedPixels = true
         warn("[TradeAPL] อ่านพิกเซลรูปไม่ได้ ใช้การเดาจากขนาดแทน: " .. tostring(result))
     end
     return false
@@ -2077,7 +2076,10 @@ local function startTrading()
 
                     local fresh = nil
                     for _, f in ipairs(buildCategoryItems(c.cat)) do
-                        if f.key == c.key then fresh = f break end
+                        if f.key == c.key then
+                            fresh = f
+                            break
+                        end
                     end
 
                     -- ของที่ถูกสวม/ล็อก/หมดไปแล้ว จะไม่มีใน fresh และถูกข้าม
